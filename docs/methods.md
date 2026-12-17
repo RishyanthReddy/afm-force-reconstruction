@@ -35,6 +35,18 @@ The [offset table](../results/offsets.csv) records each possible starting positi
 
 The [paired counts](../results/paired.csv) and percentage reductions in mean absolute error refer to start 0. The offset table contains means, medians and 90th and 95th percentiles of absolute errors in nN. The columns beginning with `hidden_` pool only predicted readings. Which points are hidden depends on the pattern. The maximum and dip columns compare the same features for all 65,536 pixels. A zero error can occur when a retained reading is the extremum in both curves. Hidden errors and whole-curve pass rates answer different questions.
 
+### Tighter error limits
+
+For the same 20 kHz SBS forward map, we kept 50 of 150 readings. We fixed the sampling positions and predictions for each method, then multiplied all four tolerances by the same factor. Each curve had to satisfy all four inequalities at once. We compared guided sampling with the highest pass rate among uniform starts 0, 1 and 2 at each factor.
+
+| Factor | RMS (nN) | Largest miss (nN) | Maximum force error (nN) | Late minimum error (nN) |
+|---:|---:|---:|---:|---:|
+| 1.00 | 0.15 | 0.50 | 0.10 | 0.10 |
+| 0.75 | 0.1125 | 0.375 | 0.075 | 0.075 |
+| 0.50 | 0.075 | 0.25 | 0.05 | 0.05 |
+
+The [counts](../results/thresholds.csv) show how sensitive the comparison is to our choice of limits on this scan. They cannot establish an instrument noise floor or determine which tolerances a particular experiment requires.
+
 ## Six within-scan comparisons
 
 [Counts by scan](../results/within_scan.csv) · [Neural controls](../afm/baselines.py)

@@ -21,7 +21,7 @@ The simulation varies contact location, stiffness, withdrawal width and noise. I
 
 ## What you can check here
 
-* **Experimental arithmetic.** The eight CSV tables contain counts, byte totals, errors and scan medians. The verifier recomputes rates and cross-checks the paired outcomes. The tables cannot train a model or establish that the underlying measurements were correct.
+* **Experimental arithmetic.** The nine CSV tables contain counts, byte totals, errors and scan medians. The verifier recomputes rates and cross-checks the paired outcomes. The tables cannot train a model or establish that the underlying measurements were correct.
 * **Algorithm behaviour.** The demo generates a 64 × 64 surface, trains on 512 curves and compares equal reading budgets on held-out rows. It also tests a separate encoder trained on incomplete curves. Demo storage uses 32-bit force as input. It has a different denominator from the 16-bit instrument test.
 * **Private verification.** The team checked all six map comparisons and all 15 adaptive storage packets against the recordings. The neural comparison used archived experiment results, including a scoring rerun with saved networks for the frequency test. The public release omits recordings, weights, instrument conversion and calibration. Real benchmark training cannot be repeated from the public files alone.
 
@@ -39,13 +39,15 @@ To reconstruct a map with both directions available, put all forward rows first,
 
 ```python
 import numpy as np
-from afm.benchmark import map_predictions, paired_counts, map_statistics
+from afm.benchmark import map_predictions, paired_counts, map_statistics, threshold_sweep
 
 x = np.load("my_force_cycles.npy", allow_pickle=False)
 pred = map_predictions(x, side=256, k=30, adaptive=True)
 late_minimum = pred[:, 75:].min(axis=1).reshape(256, 256)
 print(list(paired_counts(x, side=256, k=30)))
 for row in map_statistics(x, side=256):
+    print(row)
+for row in threshold_sweep(x, side=256, k=50):
     print(row)
 ```
 

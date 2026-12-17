@@ -39,6 +39,18 @@ The last feature is the **late minimum**. Interpreting it as adhesion requires s
 
 At 50 readings, 64,314 of 65,536 curves met all four limits. The grey dots show every possible uniform start. The green dot shows our result. [All 13 patterns](results/offsets.csv)
 
+### What happens if we tighten the limits?
+
+Each method kept 50 of 150 readings. We rescored the same reconstructions without retraining, lowering all four error limits together.
+
+| Allowed error | Best uniform | Physics-guided |
+|---|---:|---:|
+| Original limits | 92.24% | **98.14%** |
+| 25% lower | 78.50% | **96.68%** |
+| 50% lower | 49.10% | **92.55%** |
+
+With all four limits halved, **60,652 of 65,536 curves** still met every limit on this scan. The best of the three uniform starts recovered 32,180. [Counts for each start](results/thresholds.csv) · [Exact limits](docs/methods.md#tighter-error-limits)
+
 ### How far off were the missing readings?
 
 Only predicted positions contribute to the errors below. We excluded the readings copied from the original.

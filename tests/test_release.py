@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from afm.benchmark import map_statistics
+from afm.benchmark import map_statistics, threshold_sweep
 from afm.evidence import verify
 from afm.example import surface
 from afm.metrics import passed
@@ -26,6 +26,18 @@ class ReleaseTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row["hidden"], 256 * 24)
             self.assertLessEqual(row["hidden_p50_nN"], row["hidden_p95_nN"])
+
+    def test_threshold_sweep(self):
+        x = surface(24, 30)[1][:512]
+        reference = list(map_statistics(x, 16, [10]))
+        rows = list(threshold_sweep(x, 16, 10))
+        self.assertEqual(len(rows), 12)
+        for ref in reference:
+            group = [r for r in rows if r["start"] == ref["start"]]
+            self.assertEqual([r["limit_scale"] for r in group], [1, 0.75, 0.5])
+            counts = [r["passed"] for r in group]
+            self.assertEqual(counts[0], ref["passed"])
+            self.assertEqual(counts, sorted(counts, reverse=True))
 
     def test_viewer(self):
         z, x = surface(64)

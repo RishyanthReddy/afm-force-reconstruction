@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.signal import resample
 
-from .metrics import errors, passed
+from .metrics import LIMITS, errors, passed
 from .sampling import reconstruct
 
 
@@ -114,3 +114,23 @@ def map_statistics(x, side, budgets=(30, 50, 75)):
                 ):
                     record[f"{label}_{stat}_nN"] = float(value)
             yield record
+
+
+def threshold_sweep(x, side, k=50):
+    """Fit each pattern once, then change only the four scoring thresholds."""
+    stride, remainder = divmod(x.shape[1], k)
+    if remainder:
+        raise ValueError("The reading budget must divide the cycle length")
+    for start in range(-1, stride):
+        adaptive = start == -1
+        pred = map_predictions(x, side, k, adaptive, max(start, 0))
+        e = errors(x[: len(pred)], pred)
+        for scale in (1.0, 0.75, 0.5):
+            yield {
+                "k": k,
+                "method": "adaptive" if adaptive else "uniform",
+                "start": "selected" if adaptive else start,
+                "limit_scale": scale,
+                "n": len(e),
+                "passed": int((e <= scale * LIMITS).all(axis=1).sum()),
+            }

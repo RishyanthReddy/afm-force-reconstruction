@@ -116,6 +116,7 @@ def verify():
     print("0 of 28 mean profiles passed.")
     verify_pairs()
     verify_offsets()
+    verify_thresholds()
 
 
 def verify_pairs():
@@ -213,3 +214,33 @@ def verify_offsets():
                 print(
                     f"  {feature} MAE reduction vs first uniform start {reduction:.1f}%"
                 )
+
+
+def verify_thresholds():
+    """Cross-check the original counts and compare all starts at each tolerance."""
+    rows = table("thresholds")
+    reference = {r["start"]: r for r in table("offsets") if r["k"] == "50"}
+    expected = {1.0: (92.24, 98.14), 0.75: (78.50, 96.68), 0.5: (49.10, 92.55)}
+    previous = {s: int(r["passed"]) for s, r in reference.items()}
+    if len(rows) != len(reference) * len(expected):
+        raise ValueError("Unexpected threshold table size")
+    for scale, target in expected.items():
+        group = {r["start"]: r for r in rows if float(r["limit_scale"]) == scale}
+        if group.keys() != reference.keys():
+            raise ValueError("Missing sampling pattern")
+        for start, r in group.items():
+            if any(r[key] != reference[start][key] for key in ("method", "k", "n")):
+                raise ValueError("Sampling pattern or denominator changed")
+            count = int(r["passed"])
+            if not 0 <= count <= previous[start] or (
+                scale == 1 and count != previous[start]
+            ):
+                raise ValueError("Inconsistent threshold counts")
+            previous[start] = count
+        uniform = max(rate([r]) for r in group.values() if r["method"] == "uniform")
+        adaptive = rate([group["selected"]])
+        if (round(uniform, 2), round(adaptive, 2)) != target:
+            raise ValueError("Threshold rates disagree with README")
+        print(
+            f"50 kept | {scale:.0%} of limits | best uniform {uniform:.2f}% | guided {adaptive:.2f}%"
+        )
