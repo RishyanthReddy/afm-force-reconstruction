@@ -113,7 +113,14 @@ if __name__ == "__main__":
             print(
                 "Simulated force curves. These numbers are separate from the AFM measurements."
             )
-            _, x = surface(64)
+            z, x = surface(64)
         else:
             x = np.loadtxt(args.input, delimiter=",", dtype="f", ndmin=2)
         demo(x, args.out, neural=args.neural)
+        if args.demo:
+            from afm.viewer import write_viewer
+
+            print(
+                "Open the interactive simulation in your browser",
+                write_viewer(args.out, z, x).resolve(),
+            )

@@ -1,58 +1,114 @@
 # Reconstructing AFM force curves from fewer readings
 
-**ML for Microscopy Hackathon 3 · Nanosurf challenge 1.14 · Basel**
-[Measured results](results/) · [Methods](docs/methods.md) · [Run the code](docs/reproduce.md)
+[Team](#team) · [Experimental results](#results-on-the-microscope) · [Methods](docs/methods.md) · [Run the code](#run-the-code)
 
-**With 50 of 150 readings, we reconstructed 98.14% of the curves within our experimental limits.** Keeping every third reading gave 88.45% on the same 20 kHz SBS polymer scan.
+In WaveMode, an atomic force microscope records a force curve at every pixel as the probe approaches and pulls away. We kept every pixel and reduced the number of readings per curve.
 
-Each pixel in this atomic force microscope (AFM) image holds a force curve. As the probe approaches and withdraws, the force can change sharply. Evenly spaced readings sometimes miss the highest force or the dip on the way back. We kept all 65,536 pixels and changed which readings we kept *inside* each curve.
+**With 50 of 150 readings, we recovered 98.14% of curves within our study limits** on one 20 kHz SBS polymer scan. Evenly spaced readings reached 92.24% at best.
 
-![Measured SBS map. With 30, 50 and 75 points, adaptive sampling passed 88.35%, 98.14% and 99.90% of curves. Uniform sampling passed 55.55%, 88.45% and 96.29%.](figures/sampling.png)
+![Simulated force against probe travel. Thirty retained points in green, original and rebuilt curves above, signed prediction errors below.](figures/curve.svg)
 
-*One 256 × 256 forward map. Left shows the fraction of curves meeting every limit. Right counts pixels that missed one particular feature, the lowest force in the second half of the cycle. Lower is better on the right.* [Counts](results/map.csv)
+*Simulation with 30 of 150 readings.* The probe approaches from right to left, then withdraws along the lower branch. The lower plot shows the error after rebuilding 120 missing readings.
 
-## Which readings matter?
+## Why the sampling positions matter
 
-We used 512 complete example curves to find where the maximum and late minimum usually occur. We reserved positions around those features and used the remaining positions to reduce uncertainty elsewhere. A linear model learned how readings vary together and filled the gaps. Each test curve was excluded from its own training set.
+![The same simulated withdrawal at two sampling patterns. Every fifth reading misses the bottom by 1.15 nN. The guided pattern retains it.](figures/selection.svg)
 
-For each curve, we compared the reconstruction with the original recording. We allowed **0.15 nN** root mean square error across the curve, **0.50 nN** at any single reading, and **0.10 nN** each for the maximum and late minimum. These are study limits. The late minimum is a feature of the signal, and interpreting it as adhesion would need separate validation.
+Both patterns keep 30 readings. The dots show which ones. The dashed reconstruction on the left misses the bottom of the dip. The pattern on the right captures it.
 
-## Where the choice made a difference
+We learned **one sampling pattern per fit** from 512 complete examples. We reserved positions where the maximum and late minimum usually occurred. We chose the remaining positions to reduce uncertainty elsewhere.
 
-At **30 readings**, 22,635 pixels passed only with adaptive sampling. Another 1,139 passed only with uniform sampling. That leaves a net gain of **21,496 curves** at the same reading budget.
+Linear regression filled the gaps. A mathematical technique called singular value decomposition (SVD) helped the model focus on patterns shared across curves. The model never trained on the curve it was asked to reconstruct.
 
-![Paired measured outcomes at 30 points. The left graph varies the tolerance for the late minimum alone. The table counts whole curves using fixed study limits.](figures/paired.png)
+## Results on the microscope
 
-At the 0.10 nN limit, adaptive sampling cut late-minimum misses from **11,880 to 4,936**. With a much looser 0.50 nN limit, uniform sampling had 73 fewer misses (267 versus 340). The advantage depends on how closely that feature needs to match. [Paired counts at nine tolerances](results/paired.csv)
+**SBS polymer · 20 kHz · 256 × 256 pixels · one forward map**
 
-Across [six 20 kHz SBS scans](results/within_scan.csv), we also tested 512 held-out curves per scan with half the readings kept. Adaptive sampling with linear regression gave **99.67%** within limits. With alternating readings, linear regression gave 97.07%, Fourier interpolation 87.86%, a residual neural network 77.00% and a variational bottleneck network 0.13%. The first comparison changes the sampling pattern. The other four share the same inputs.
+We hid readings from complete recordings and checked each reconstruction against the original. A curve had to meet all four [study limits](docs/methods.md#deciding-whether-a-curve-was-recovered).
 
-## How much space did it save?
+| Error | Limit |
+|---|---:|
+| Root mean square across the curve | 0.15 nN |
+| Largest miss at any reading | 0.50 nN |
+| Difference in maximum force | 0.10 nN |
+| Difference in the lowest force during the second half | 0.10 nN |
 
-In a separate offline storage test we trained on **512 incomplete curves per scan**. We varied which half of the readings the model could see. Each position appeared in 256 examples. We compressed half the readings with SZ3, predicted the rest and compared the decoded curves with the originals. We kept a full copy of any curve that exceeded a limit.
+The last feature is the **late minimum**. Interpreting it as adhesion requires separate validation.
 
-| Five scans, both directions | Size | Largest observed point error |
-|---|---:|---:|
-| Original 16-bit deflection channel | 94.90 MB | Reference |
-| Lossless delta coding and Zstandard | 47.47 MB | Exact |
-| SZ3 on every force reading | 17.16 MB | 0.099 nN |
-| **Adaptive sampling, regression and SZ3** | **10.04 MB** | **0.500 nN** |
+![Whole-curve pass rates for every uniform starting position. At 30, 50 and 75 readings, the best uniform rates were 55.88%, 92.24% and 96.51%. Guided sampling reached 88.35%, 98.14% and 99.90%.](figures/validation.svg)
 
-**89.4% less space for this channel.** The total includes model weights, selected positions and full copies. Other microscope channels are outside this comparison. SZ3 alone had a tighter worst error. [Byte counts](results/storage.csv)
+At 50 readings, 64,314 of 65,536 curves met all four limits. The grey dots show every possible uniform start. The green dot shows our result. [All 13 patterns](results/offsets.csv)
 
-Of 655,290 valid curves, **99.47%** met the limits before correction, averaged over three runs. On curves kept compressed, the mean absolute error at predicted positions was **0.088 nN**. We retained 70 curves with unusable baselines without scoring them. The safeguard requires the original scan, so this experiment establishes storage savings only.
+### How far off were the missing readings?
 
-## Can a model trained at other frequencies fill the gaps?
+Only predicted positions contribute to the errors below. We excluded the readings copied from the original.
 
-We trained on 20, 40 and 80 kHz SEBS polymer scans. **No 60 kHz curves were used for training.** Given alternating readings at 60 kHz (25 of 50), a neural network reconstructed **50.06%** of curves within limits. Adding features for contact, relaxation and probe motion raised that to **55.02%**. [All four held-out tests](results/transfer.csv)
+| Readings kept | Predictions evaluated | Mean absolute error | 95th percentile |
+|---:|---:|---:|---:|
+| 30 | 7,864,320 | 0.0613 nN | 0.1641 nN |
+| 50 | 6,553,600 | 0.0440 nN | 0.1106 nN |
+| 75 | 4,915,200 | 0.0379 nN | 0.0980 nN |
 
-With **no force readings** from the target scan, [none of 28 predictions](results/mean_curves.csv) of the mean curve met all four limits. Predicting a single property was more promising.
+**Sampling mattered more for the dip than for the average missing reading.** At 30 readings, compared with keeping the first reading and every fifth one thereafter, the mean absolute error fell by **10.7%** at missing positions and **56.8%** for the late minimum (0.0545 to 0.0235 nN).
 
-![Measured and predicted scan medians. Mean absolute error was 0.064 nN for maximum force and 1.605 nN for the late minimum. Vertical scales differ.](figures/properties.png)
+<details>
+<summary>Where did uniform sampling do better?</summary>
 
-For each frequency we fitted a straight line to the other three [scan medians](results/properties.csv). The maximum force was already constrained by a 5 nN setpoint. The line reduced mean absolute error by 62% compared with always predicting 5 nN. The late minimum was much harder to predict. There was only one SEBS scan per frequency and drive amplitude also changed.
+With that same starting position, 22,635 pixels met all four limits only with guided sampling. Another 1,139 met them only with uniform sampling. Both methods missed 6,497 curves.
 
-## Check the numbers or try your own data
+For the late minimum alone, 11,880 uniform and 4,936 guided reconstructions missed the 0.10 nN limit. At a looser 0.50 nN tolerance, the order reversed, with 267 uniform and 340 guided misses. [Paired counts at nine tolerances](results/paired.csv) · [Original comparison](results/map.csv)
+
+</details>
+
+### Six scans, six separate fits
+
+Across six 20 kHz SBS scans, guided sampling with linear regression recovered **99.67%** of held-out curves. We kept 75 of 150 readings and tested 512 curves per scan.
+
+<details>
+<summary>Compare the five reconstruction methods</summary>
+
+| Reconstruction | Sampling | Within limits |
+|---|---|---:|
+| Linear regression with SVD | Guided | **99.67%** |
+| Linear regression with SVD | Uniform | 97.07% |
+| Fourier interpolation | Uniform | 87.86% |
+| Residual neural network | Uniform | 77.00% |
+| Variational bottleneck network | Uniform | 0.13% |
+
+The first two rows isolate the sampling choice. The uniform comparisons use the same inputs, averaging both alternating patterns. [Counts per scan](results/within_scan.csv)
+
+</details>
+
+## Storing the curves
+
+In a separate offline test, we reduced storage for the **16-bit deflection channel by 89.4%** across four SEBS polymer scans and one silicon scan. This figure covers both scan directions and includes the model, sampling positions and full copies. Other channels are excluded.
+
+![Storage for five scans. The original deflection channel used 94.90 MB, lossless coding 47.47 MB, SZ3 alone 17.16 MB and our method 10.04 MB. Worst error was larger with our method.](figures/storage.svg)
+
+Here the model learned from **512 incomplete curves per scan**. We showed it a different half of the readings across groups. Every position appeared in 256 examples. Overlapping readings let us estimate which values change together.
+
+We compressed half the readings with [SZ3](https://github.com/szcompressor/SZ3), decoded them and predicted the rest. SZ3 alone kept the worst error smaller. Our method saved more space.
+
+We checked each decoded curve against the full recording. **0.53% needed a full copy.** This safeguard depends on having the original scan.
+
+<details>
+<summary>Storage counts and prediction error</summary>
+
+Of 655,290 valid curves, 99.47% met all limits before correction, averaged over three runs. Predicted readings on compressed curves had a mean absolute error of 0.088 nN. Another 70 curves lacked usable baselines and were kept without scoring. [Byte counts by run](results/storage.csv)
+
+</details>
+
+## Can we reconstruct at a frequency we never trained on?
+
+We trained on **20, 40 and 80 kHz** SEBS recordings. At **60 kHz**, we gave each network 25 alternating readings and asked it to predict the other 25. Adding features that describe contact, relaxation and probe motion raised the pass rate from **50.06% to 55.02%**.
+
+![Leave-one-frequency-out tests. A guided network improved on the standard network at all four frequencies. Each row holds out a different frequency.](figures/transfer.svg)
+
+Each row leaves one frequency out of training. At 60 kHz, the guided network reached 44.33% with one alternating pattern and 65.70% with the other. **55.02% is the average.** [Both starting positions](results/transfer.csv)
+
+With **no readings at the target frequency**, none of [28 predicted mean curves](results/mean_curves.csv) met all four limits. A simpler prediction worked better. Across four held-out tests the average miss was 0.064 nN for median maximum force, versus 0.167 nN for always predicting the 5 nN setpoint. The late minimum was harder to predict (1.605 nN). Each frequency had one scan and the drive amplitude also varied. [Scan medians](results/properties.csv)
+
+## Run the code
 
 From a clone with Python 3.12 in a fresh environment, run
 
@@ -62,19 +118,18 @@ python reproduce.py --verify-results
 python reproduce.py --demo
 ```
 
-The first command after installation checks the published arithmetic against aggregate experimental counts. The demo runs the algorithm on a simulated surface. **All results above come from AFM recordings.** The recordings, individual curves, maps, calibration and trained weights remain private. An independent rerun of the measured benchmarks requires access to those recordings.
+**Check the reported numbers.** The verifier recalculates the comparisons from [aggregate experimental tables](results/). The original recordings, individual curves, material maps, calibration and trained weights remain private. Repeating the measured benchmarks from scratch requires those recordings.
 
-[Input format and tests](docs/reproduce.md) · [Interactive walkthrough](examples/walkthrough.ipynb) · [How the experiments differ](docs/methods.md)
+**Explore the simulation.** Open `runs/index.html` in your browser. Switch to evenly spaced sampling to see the dip in the opening figure, or select a failed curve to inspect the errors. The simulation uses invented data and runs locally. Its scores are separate from the experimental results.
 
-<details>
-<summary>See a simulated pixel and its reconstructed curve</summary>
+[Use your own force measurements](docs/reproduce.md#supply-a-force-matrix) · [Notebook](examples/walkthrough.ipynb) · [Study design](docs/methods.md)
 
-![Simulation only. A marked pixel on a synthetic surface and a force versus nominal travel curve with retained readings and reconstruction.](figures/one-pixel.png)
+## Team
 
-The simulator illustrates why a position can appear twice, once on approach and once on withdrawal. Nominal travel differs from tip–sample separation.
+[Rishyanth Reddy](https://github.com/RishyanthReddy) · [Niklas Bielefeld](https://github.com/the-nik0la0s) · [Lea Schärer](https://github.com/leaschaerer) · [Luis Wüthrich](https://github.com/wuethrich-nsf) · [Ken Merola](https://github.com/kenxd20) · [Vanessa Probst](https://github.com/vanprobst05-maker) · Kasimir Heeb
 
-</details>
+**ML for Microscopy Hackathon 3 · Challenge 1.14**
 
-### Acknowledgements
+Our team collected the recordings, tested the models and prepared the demonstration together. Rishyanth developed the reconstruction and compression code. Niklas compared sampling and model performance, Luis tested transfer between frequencies, and Vanessa compared probe travel and reconstruction on silicon and polymer. Thank you to Nanosurf AG in Liestal, Switzerland, for hosting us, providing instrument access and guiding the measurements.
 
-We thank the Nanosurf mentors for instrument access and feedback during the Basel hackathon. See the [WaveMode measurement principle](https://pmc.ncbi.nlm.nih.gov/articles/PMC12508714/#smll70484-fig-0001) and the [SZ3 compressor](https://github.com/szcompressor/SZ3).
+[WaveMode measurement principle, Figure 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC12508714/#smll70484-fig-0001)

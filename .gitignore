@@ -23,10 +23,6 @@
 !/docs/reproduce.md
 !/examples/walkthrough.ipynb
 !/figures/draw.py
-!/figures/one-pixel.png
-!/figures/paired.png
-!/figures/properties.png
-!/figures/sampling.png
 !/reproduce.py
 !/requirements.txt
 !/results/map.csv
@@ -38,3 +34,12 @@
 !/results/within_scan.csv
 !/tests/test_reconstruction.py
 !/.gitattributes
+!/afm/viewer.py
+!/afm/viewer.html
+!/tests/test_release.py
+!/results/offsets.csv
+!/figures/curve.svg
+!/figures/selection.svg
+!/figures/validation.svg
+!/figures/storage.svg
+!/figures/transfer.svg

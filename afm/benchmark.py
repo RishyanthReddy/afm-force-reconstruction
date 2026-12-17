@@ -14,7 +14,7 @@ def compare(pilots, test, k):
         yield ("adaptive" if adaptive else "uniform"), cols, p, e
 
 
-def map_predictions(x, side, k, adaptive):
+def map_predictions(x, side, k, adaptive, offset=0, *, with_hidden=False):
     """Return the forward map predictions. Input rows are forward then reverse."""
     if x.shape[0] != 2 * side**2:
         raise ValueError("Expected both raster directions")
@@ -23,8 +23,16 @@ def map_predictions(x, side, k, adaptive):
     )
     alt = ids // side * side + (ids + 1) % side
     y = np.empty_like(x[: side**2])
+    hidden = []
     for a, b in [(ids, np.setdiff1d(np.arange(side**2), ids)), (alt, ids[:side])]:
-        _, y[b] = reconstruct(x[a], x[b], k, adaptive)
+        cols, y[b] = reconstruct(x[a], x[b], k, adaptive, offset)
+        if with_hidden:
+            missing = np.setdiff1d(np.arange(x.shape[1]), cols)
+            hidden.append(
+                np.abs(x[np.ix_(b, missing)].astype(float) - y[np.ix_(b, missing)])
+            )
+    if with_hidden:
+        return y, np.concatenate(hidden).ravel()
     return y
 
 
@@ -75,3 +83,34 @@ def paired_counts(x, side, k):
             int((~u & a).sum()),
             int((~u & ~a).sum()),
         ]
+
+
+def map_statistics(x, side, budgets=(30, 50, 75)):
+    """One row per sampling pattern. Hidden errors exclude copied points."""
+    for k in budgets:
+        stride, rem = divmod(x.shape[1], k)
+        if rem:
+            raise ValueError("Equal stride requires a budget that divides the cycle")
+        for offset in range(-1, stride):
+            adaptive = offset == -1
+            pred, hidden = map_predictions(
+                x, side, k, adaptive, max(0, offset), with_hidden=True
+            )
+            e = errors(x[: len(pred)], pred)
+            record = {
+                "k": k,
+                "method": "adaptive" if adaptive else "uniform",
+                "start": "selected" if adaptive else offset,
+                "n": len(pred),
+                "passed": int(passed(e).sum()),
+                "hidden": len(hidden),
+            }
+            for label, v in zip(
+                ["hidden", "maximum", "dip"], [hidden, e[:, 2], e[:, 3]]
+            ):
+                for stat, value in zip(
+                    ["mean", "p50", "p90", "p95"],
+                    [v.mean(), *np.percentile(v, [50, 90, 95])],
+                ):
+                    record[f"{label}_{stat}_nN"] = float(value)
+            yield record

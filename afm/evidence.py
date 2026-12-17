@@ -115,6 +115,7 @@ def verify():
         raise ValueError("Mean curve results changed")
     print("0 of 28 mean profiles passed.")
     verify_pairs()
+    verify_offsets()
 
 
 def verify_pairs():
@@ -150,3 +151,65 @@ def verify_pairs():
             raise ValueError("Changed 30-point comparison")
         print(f"30 retained, {name} criterion, net curves gained {gain:+d}")
     print("Paired decisions agree with all six map rows.")
+
+
+def verify_offsets():
+    """Cross-check all starts against the original map and the independent rerun."""
+    data = table("offsets")
+    if len(data) != 13:
+        raise ValueError("Expected 10 uniform patterns and 3 learned patterns")
+    for k, reference in [
+        (30, (55.88, 88.35, 0.0613)),
+        (50, (92.24, 98.14, 0.0440)),
+        (75, (96.51, 99.90, 0.0379)),
+    ]:
+        rows = [r for r in data if int(r["k"]) == k]
+        index = {r["start"]: r for r in rows}
+        if set(index) != {"selected", *(str(i) for i in range(150 // k))}:
+            raise ValueError("Missing starting position")
+        for row in rows:
+            if int(row["n"]) != 65536 or int(row["hidden"]) != 65536 * (150 - k):
+                raise ValueError("Incorrect sample count")
+            if row["method"] != (
+                "adaptive" if row["start"] == "selected" else "uniform"
+            ):
+                raise ValueError("Incorrect method")
+            for feature in ["hidden", "maximum", "dip"]:
+                avg, p50, p90, p95 = [
+                    float(row[f"{feature}_{s}_nN"])
+                    for s in ["mean", "p50", "p90", "p95"]
+                ]
+                if not (
+                    np.isfinite([avg, p50, p90, p95]).all()
+                    and avg >= 0
+                    and 0 <= p50 <= p90 <= p95
+                ):
+                    raise ValueError("Invalid error distribution")
+            if row["start"] in ["selected", "0"]:
+                orig = next(
+                    m
+                    for m in table("map")
+                    if m["method"] == row["method"] and int(m["k"]) == k
+                )
+                if int(row["passed"]) + int(orig["failed"]) != int(
+                    row["n"]
+                ) or not np.isclose(
+                    float(row["dip_mean_nN"]), float(orig["dip_mae_nN"])
+                ):
+                    raise ValueError("Inconsistent map counts or errors")
+        best = max(rate([r]) for r in rows if r["method"] == "uniform")
+        learned = index["selected"]
+        score = rate([learned])
+        mae = float(learned["hidden_mean_nN"])
+        if (round(best, 2), round(score, 2), round(mae, 4)) != reference:
+            raise ValueError("Changed sampling comparison")
+        print(
+            f"{k} kept | best uniform {best:.2f}% | adaptive {score:.2f}% | hidden MAE {mae:.4f} nN"
+        )
+        if k == 30:
+            for feature in ["hidden", "dip"]:
+                field = feature + "_mean_nN"
+                reduction = 100 * (1 - float(learned[field]) / float(index["0"][field]))
+                print(
+                    f"  {feature} MAE reduction vs first uniform start {reduction:.1f}%"
+                )

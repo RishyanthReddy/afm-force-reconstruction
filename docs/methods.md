@@ -27,7 +27,13 @@ We sampled one complete pilot curve per scan line in each direction, giving 512 
 2. Try several caps on the number of reserved positions. Fill the remaining budget one position at a time, choosing the largest expected drop in total prediction variance. Choose the cap with the fewest failures in four training folds, breaking ties by summed RMS error.
 3. Fit linear regression using a truncated singular value decomposition of the centered retained readings. Keep up to 64 components at 75 readings and up to 32 otherwise. Restore the observed values exactly after prediction.
 
-The same pattern applies across test curves in each fit. This avoids inspecting a missing value to decide whether to keep it. The uniform comparator starts at position zero. At 30 readings the mean absolute error in the late minimum fell from 0.0545 to 0.0235 nN. The late minimum can be positive. It is a reproducible signal feature, separate from a calibrated adhesion measurement.
+The same pattern applies across test curves in each fit. This avoids inspecting a missing value to decide whether to keep it. The original uniform comparator starts at position zero. At 30 readings the mean absolute error in the late minimum fell from 0.0545 to 0.0235 nN. The late minimum can be positive. It is a reproducible signal feature, separate from a calibrated adhesion measurement.
+
+### Comparing all uniform starts
+
+The [offset table](../results/offsets.csv) records each possible starting position for every evenly spaced pattern. For example, with a stride of five, start 0 keeps columns 0, 5, 10 and so on. Start 1 keeps columns 1, 6, 11 and so on. The README compares against the highest observed uniform pass rate at each budget. This gives uniform sampling its most favourable comparison in this scan. Dot positions are staggered vertically for legibility. Only horizontal position encodes rate.
+
+The [paired counts](../results/paired.csv) and percentage reductions in mean absolute error refer to start 0. The offset table contains means, medians and 90th and 95th percentiles of absolute errors in nN. The columns beginning with `hidden_` pool only predicted readings. Which points are hidden depends on the pattern. The maximum and dip columns compare the same features for all 65,536 pixels. A zero error can occur when a retained reading is the extremum in both curves. Hidden errors and whole-curve pass rates answer different questions.
 
 ## Six within-scan comparisons
 
