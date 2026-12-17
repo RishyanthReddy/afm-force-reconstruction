@@ -120,6 +120,12 @@ Each row leaves one frequency out of training. At 60 kHz, the guided network rea
 
 With **no readings at the target frequency**, none of [28 predicted mean curves](results/mean_curves.csv) met all four limits. A simpler prediction worked better. Across four held-out tests the average miss was 0.064 nN for median maximum force, versus 0.167 nN for always predicting the 5 nN setpoint. The late minimum was harder to predict (1.605 nN). Each frequency had one scan and the drive amplitude also varied. [Scan medians](results/properties.csv)
 
+## Data availability
+
+At Nanosurf’s request, we keep the original AFM recordings confidential. We also exclude individual curves, material maps, calibration files and trained model weights from this repository.
+
+We tested reconstruction on recordings at **20, 40, 60 and 80 kHz**, leaving one frequency out of training at a time. You can check the [results for each frequency](results/transfer.csv) and [run the method on your own curves](docs/reproduce.md#supply-a-force-matrix). Repeating the exact experiments requires the original recordings.
+
 ## Run the code
 
 From a clone with Python 3.12 in a fresh environment, run
@@ -130,7 +136,7 @@ python reproduce.py --verify-results
 python reproduce.py --demo
 ```
 
-**Check the reported numbers.** The verifier recalculates the comparisons from [aggregate experimental tables](results/). The original recordings, individual curves, material maps, calibration and trained weights remain private. Repeating the measured benchmarks from scratch requires those recordings.
+**Check the reported numbers.** The verifier recalculates the comparisons from the [aggregate experimental tables](results/).
 
 **Explore the simulation.** Open `runs/index.html` in your browser. Switch to evenly spaced sampling to see the dip in the opening figure, or select a failed curve to inspect the errors. The simulation uses invented data and runs locally. Its scores are separate from the experimental results.
 
