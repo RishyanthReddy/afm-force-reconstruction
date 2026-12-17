@@ -126,7 +126,7 @@ python reproduce.py --demo
 
 ## Team
 
-[Rishyanth Reddy](https://github.com/RishyanthReddy) · [Niklas Bielefeld](https://github.com/the-nik0la0s) · [Lea Schärer](https://github.com/leaschaerer) · [Luis Wüthrich](https://github.com/wuethrich-nsf) · [Ken Merola](https://github.com/kenxd20) · [Vanessa Probst](https://github.com/vanprobst05-maker) · Kasimir Heeb
+[Rishyanth Reddy](https://github.com/RishyanthReddy) · [Niklas Bielefeld](https://github.com/the-nik0la0s) · [Lea Schärer](https://github.com/leaschaerer) · [Luis Wüthrich](https://github.com/wuethrich-nsf) · [Ken Merola](https://github.com/kenxd20) · [Vanessa Probst](https://github.com/vanprobst05-maker) · [Kasimir Heeb](https://github.com/buur67)
 
 **ML for Microscopy Hackathon 3 · Challenge 1.14**
 
